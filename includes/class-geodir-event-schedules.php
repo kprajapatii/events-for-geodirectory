@@ -678,7 +678,7 @@ class GeoDir_Event_Schedules {
 		$time_format		= geodir_event_time_format();
 		$sep_class = $design_style ? 'd-inline-block px-1' : '';
 		$schedule_seperator = apply_filters( 'geodir_event_schedule_start_end_seperator', '<div class="geodir-schedule-sep '.$sep_class.'">-</div>' );
-		$tz_offset			= ! empty( $_gd_post ) && is_object( $_gd_post ) && ! empty( $_gd_post->timezone_offset ) ? $_gd_post->timezone_offset : geodir_gmt_offset();
+		$tz_offset			= ! empty( $_gd_post ) && is_object( $_gd_post ) ? geodir_event_get_timezone_offset( $_gd_post ) : geodir_gmt_offset();
 		$timezone_offset	= apply_filters( 'geodir_event_schedule_timezone_offset', '', $tz_offset, $_gd_post );
 		$tz_offset_html		= '';
 		if ( $timezone_offset ) {
