@@ -35,7 +35,6 @@ class GeoDir_Event_Fields {
 		add_filter( 'geodir_cfa_for_admin_use_event', array( __CLASS__, 'cfa_for_admin_use' ), 10, 4 );
 		add_filter( 'geodir_cfa_is_required_event', array( __CLASS__, 'cfa_is_required' ), 10, 4 );
 		add_filter( 'geodir_cfa_can_delete_field', array( __CLASS__, 'cfa_can_delete_field' ), 10, 2 );
-		add_action( 'geodir_after_custom_fields_updated', array( __CLASS__, 'after_custom_field_saved' ), 10, 2 );
 
 		// Add event form
 		add_filter( 'geodir_filter_geodir_post_custom_fields', array( __CLASS__, 'filter_post_custom_fields' ), 10, 3 );
@@ -277,7 +276,7 @@ class GeoDir_Event_Fields {
 				'default_value'      => '',
 				'show_in'            => '',
 				'is_required'        => false,
-				'option_values'      => __( 'UTC/+0,UTC-12/-12:00,UTC-11:30/-11:30,UTC-11/-11:00,UTC-10:30/-10:30,UTC-10/-10:00,UTC-9:30/-9:30,UTC-9/-9:00,UTC-8:30/-8:30,UTC-8/-8:00,UTC-7:30/-7:30,UTC-7/-7:00,UTC-6:30/-6:30,UTC-6/-6:00,UTC-5:30/-5:30,UTC-5/-5:00,UTC-4:30/-4:30,UTC-4/-4:00,UTC-3:30/-3:30,UTC-3/-3:00,UTC-2:30/-2:30,UTC-2/-2:00,UTC-1:30/-1:30,UTC-1/-1:00,UTC-0:30/-0:30,UTC+0/+0:00,UTC+0:30/+0:30,UTC+1/+1:00,UTC+1:30/+1:30,UTC+2/+2:00,UTC+2:30/+2:30,UTC+3/+3:00,UTC+3:30/+3:30,UTC+4/+4:00,UTC+4:30/+4:30,UTC+5/+5:00,UTC+5:30/+5:30,UTC+5:45/+5:45,UTC+6/+6:00,UTC+6:30/+6:30,UTC+7/+7:00,UTC+7:30/+7:30,UTC+8/+8:00,UTC+8:30/+8:30,UTC+8:45/+8:45,UTC+9/+9:00,UTC+9:30/+9:30,UTC+10/+10:00,UTC+10:30/+10:30,UTC+11/+11:00,UTC+11:30/+11:30,UTC+12/+12:00,UTC+12:45/+12:45,UTC+13/+13:00,UTC+13:45/+13:45,UTC+14/+14:00', 'geodirevents' ),
+				'option_values'      => __( 'UTC (Coordinated Universal Time)/+0,UTC-12/-12:00,UTC-11:30/-11:30,UTC-11/-11:00,UTC-10:30/-10:30,UTC-10/-10:00,UTC-9:30/-9:30,UTC-9/-9:00,UTC-8:30/-8:30,UTC-8/-8:00,UTC-7:30/-7:30,UTC-7/-7:00,UTC-6:30/-6:30,UTC-6/-6:00,UTC-5:30/-5:30,UTC-5/-5:00,UTC-4:30/-4:30,UTC-4/-4:00,UTC-3:30/-3:30,UTC-3/-3:00,UTC-2:30/-2:30,UTC-2/-2:00,UTC-1:30/-1:30,UTC-1/-1:00,UTC-0:30/-0:30,UTC+0/+0:00,UTC+0:30/+0:30,UTC+1/+1:00,UTC+1:30/+1:30,UTC+2/+2:00,UTC+2:30/+2:30,UTC+3/+3:00,UTC+3:30/+3:30,UTC+4/+4:00,UTC+4:30/+4:30,UTC+5/+5:00,UTC+5:30/+5:30,UTC+5:45/+5:45,UTC+6/+6:00,UTC+6:30/+6:30,UTC+7/+7:00,UTC+7:30/+7:30,UTC+8/+8:00,UTC+8:30/+8:30,UTC+8:45/+8:45,UTC+9/+9:00,UTC+9:30/+9:30,UTC+10/+10:00,UTC+10:30/+10:30,UTC+11/+11:00,UTC+11:30/+11:30,UTC+12/+12:00,UTC+12:45/+12:45,UTC+13/+13:00,UTC+13:45/+13:45,UTC+14/+14:00', 'geodirevents' ),
 				'validation_pattern' => '',
 				'validation_msg'     => '',
 				'required_msg'       => '',
@@ -322,108 +321,6 @@ class GeoDir_Event_Fields {
 			}
 		}
 		return $delete;
-	}
-
-	/**
-	 * Minimum length of the timezone offset column.
-	 *
-	 * Timezone identifiers offered in the field are up to 30 characters ("America/Argentina/Buenos_Aires").
-	 *
-	 * @since 2.3.36
-	 */
-	const TIMEZONE_OFFSET_COLUMN_LENGTH = 64;
-
-	/**
-	 * Widen the timezone offset column after the field is saved.
-	 *
-	 * GeoDirectory sizes a select field's column to its longest stored option,
-	 * which for the default fixed offsets is 16 characters ("UTC-11:30/-11:30").
-	 * The timezone identifier options are added at runtime, so a stored identifier
-	 * like "America/Los_Angeles" would not fit and the listing would not save.
-	 *
-	 * @since 2.3.36
-	 *
-	 * @param int    $field_id The field ID.
-	 * @param object $field    The field object.
-	 */
-	public static function after_custom_field_saved( $field_id, $field ) {
-		if ( ! is_object( $field ) || empty( $field->htmlvar_name ) || $field->htmlvar_name !== 'timezone_offset' || empty( $field->post_type ) ) {
-			return;
-		}
-
-		if ( ! GeoDir_Post_types::supports( $field->post_type, 'events' ) ) {
-			return;
-		}
-
-		self::maybe_widen_timezone_offset_column( $field->post_type );
-	}
-
-	/**
-	 * Widen the timezone offset column of all event post types.
-	 *
-	 * @since 2.3.36
-	 */
-	public static function widen_timezone_offset_columns() {
-		$post_types = geodir_get_posttypes();
-
-		if ( empty( $post_types ) || ! is_array( $post_types ) ) {
-			return;
-		}
-
-		foreach ( $post_types as $post_type ) {
-			if ( GeoDir_Post_types::supports( $post_type, 'events' ) ) {
-				self::maybe_widen_timezone_offset_column( $post_type );
-			}
-		}
-	}
-
-	/**
-	 * Make the timezone offset column of a post type long enough for timezone identifiers.
-	 *
-	 * Only a VARCHAR column shorter than the minimum is changed, keeping its NULL and default settings.
-	 *
-	 * @since 2.3.36
-	 *
-	 * @param string $post_type The post type.
-	 * @return bool True if the column was changed.
-	 */
-	public static function maybe_widen_timezone_offset_column( $post_type ) {
-		global $wpdb;
-
-		$table = geodir_db_cpt_table( $post_type );
-
-		if ( empty( $table ) ) {
-			return false;
-		}
-
-		$suppress = $wpdb->suppress_errors();
-		$column   = $wpdb->get_row( "SHOW COLUMNS FROM `{$table}` LIKE 'timezone_offset'" );
-		$wpdb->suppress_errors( $suppress );
-
-		if ( empty( $column ) || empty( $column->Type ) || ! preg_match( '/^varchar\((\d+)\)/i', $column->Type, $matches ) ) {
-			return false;
-		}
-
-		if ( (int) $matches[1] >= self::TIMEZONE_OFFSET_COLUMN_LENGTH ) {
-			return false;
-		}
-
-		$column_attr = 'VARCHAR(' . (int) self::TIMEZONE_OFFSET_COLUMN_LENGTH . ')';
-		$column_attr .= ( isset( $column->Null ) && strtoupper( $column->Null ) === 'NO' ) ? ' NOT NULL' : ' NULL';
-
-		if ( isset( $column->Default ) && $column->Default !== null ) {
-			$column_attr .= $wpdb->prepare( ' DEFAULT %s', $column->Default );
-		}
-
-		$result = $wpdb->query( "ALTER TABLE `{$table}` CHANGE `timezone_offset` `timezone_offset` {$column_attr}" );
-
-		if ( $result === false ) {
-			geodir_error_log( sprintf( 'Events: could not widen the timezone_offset column of %s: %s', $table, $wpdb->last_error ) );
-
-			return false;
-		}
-
-		return true;
 	}
 
 	/**

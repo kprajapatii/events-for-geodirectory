@@ -139,8 +139,8 @@ class GeoDir_Event_Admin_Install {
 		// Insert default sort fields
 		self::insert_default_sort_fields();
 
-		// Make timezone offset columns long enough for timezone identifiers.
-		GeoDir_Event_Fields::widen_timezone_offset_columns();
+		// Timezone offset field: make room for timezone identifiers.
+		self::update_timezone_offset_field();
 
 		// Register taxonomy
 		GeoDir_Event_Post_type::register_taxonomy();
@@ -164,6 +164,33 @@ class GeoDir_Event_Admin_Install {
 		do_action( 'geodir_event_installed' );
 	}
 	
+	/**
+	 * Make the timezone offset field long enough for timezone identifiers (e.g. "America/Los_Angeles").
+	 *
+	 * GeoDirectory sizes a select column to the longest stored option, which was 16 characters
+	 * ("UTC-11:30/-11:30"). The first option now has a longer label, so the column stays wide
+	 * when the field is saved again. Runs only on install or update.
+	 *
+	 * @since 2.3.36
+	 */
+	private static function update_timezone_offset_field() {
+		global $wpdb;
+
+		// Old default options => new default options, so re-saving the field keeps the column wide.
+		$wpdb->query( "UPDATE `" . GEODIR_CUSTOM_FIELDS_TABLE . "` SET option_values = CONCAT( 'UTC (Coordinated Universal Time)/+0,', SUBSTRING( option_values, 8 ) ) WHERE htmlvar_name = 'timezone_offset' AND option_values LIKE 'UTC/+0,%'" );
+
+		$post_types = $wpdb->get_col( "SELECT post_type FROM `" . GEODIR_CUSTOM_FIELDS_TABLE . "` WHERE htmlvar_name = 'timezone_offset' AND data_type = 'VARCHAR'" );
+
+		foreach ( (array) $post_types as $post_type ) {
+			$table  = geodir_db_cpt_table( $post_type );
+			$column = $wpdb->get_row( "SHOW COLUMNS FROM `{$table}` LIKE 'timezone_offset'" );
+
+			if ( ! empty( $column->Type ) && preg_match( '/^varchar\((\d+)\)/i', $column->Type, $matches ) && (int) $matches[1] < 35 ) {
+				$wpdb->query( "ALTER TABLE `{$table}` CHANGE `timezone_offset` `timezone_offset` VARCHAR(35) NULL" );
+			}
+		}
+	}
+
 	/**
 	 * Is this a brand new GeoDirectory install?
 	 *
