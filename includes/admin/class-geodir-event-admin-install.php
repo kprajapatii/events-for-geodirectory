@@ -139,6 +139,9 @@ class GeoDir_Event_Admin_Install {
 		// Insert default sort fields
 		self::insert_default_sort_fields();
 
+		// Make timezone offset columns long enough for timezone identifiers.
+		GeoDir_Event_Fields::widen_timezone_offset_columns();
+
 		// Register taxonomy
 		GeoDir_Event_Post_type::register_taxonomy();
 
